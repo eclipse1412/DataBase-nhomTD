@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>University Research & Lab Asset Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4">
+    <h2 class="mb-4 text-primary">🔬 University Research & Lab Asset Tracker</h2>
+
+    <!-- Khu vực hiển thị thông báo từ Trigger / Procedure -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} fw-bold">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="row g-4 mb-4">
+        <!-- FORM 1: ĐẶT LỊCH THIẾT BỊ (TEST TRIGGER) -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white">1. Đặt lịch thiết bị (Test Trigger trùng giờ)</div>
+                <div class="card-body">
+                    <form action="/reserve" method="POST">
+                        <div class="mb-2">
+                            <label class="form-label">Thiết bị</label>
+                            <select name="equipment_id" class="form-select" required>
+                                {% for e in equipments %}
+                                    <option value="{{ e.equipment_id }}">{{ e.equipment_id }} - {{ e.equipment_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Người đặt</label>
+                            <select name="person_id" class="form-select" required>
+                                {% for p in personnel %}
+                                    <option value="{{ p.person_id }}">{{ p.person_id }} - {{ p.full_name }} ({{ p.role }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col">
+                                <label class="form-label">Bắt đầu</label>
+                                <input type="datetime-local" name="start_time" class="form-control" required>
+                            </div>
+                            <div class="col">
+                                <label class="form-label">Kết thúc</label>
+                                <input type="datetime-local" name="end_time" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Mục đích</label>
+                            <input type="text" name="purpose" class="form-control" placeholder="VD: Chạy mẫu thí nghiệm">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Đặt lịch</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- FORM 2: TRUY CẬP HÓA CHẤT (TEST STORED PROCEDURE) -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-danger text-white">2. Yêu cầu truy cập hóa chất (Test Procedure)</div>
+                <div class="card-body">
+                    <form action="/request_chemical" method="POST">
+                        <div class="mb-2">
+                            <label class="form-label">Nhân sự (Thử chọn ID 7 hoặc 8 không có chứng chỉ)</label>
+                            <select name="person_id" class="form-select" required>
+                                {% for p in personnel %}
+                                    <option value="{{ p.person_id }}">{{ p.person_id }} - {{ p.full_name }} ({{ p.role }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Hóa chất (ID 5 đã hết hạn)</label>
+                            <select name="chemical_id" class="form-select" required>
+                                {% for c in chemicals %}
+                                    <option value="{{ c.chemical_id }}">{{ c.chemical_id }} - {{ c.name }} [{{ c.hazard_class }} | HSD: {{ c.expiry_date }}]</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Loại truy cập</label>
+                            <select name="access_type" class="form-select">
+                                <option value="checkout">checkout (Mượn ra)</option>
+                                <option value="checkin">checkin (Trả lại)</option>
+                                <option value="view">view (Xem)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-danger w-100">Gửi yêu cầu truy cập</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BẢNG NHẬT KÝ TRUY CẬP HÓA CHẤT -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header fw-bold">Nhật ký truy cập hóa chất gần nhất (access_log)</div>
+        <div class="card-body p-0">
+            <table class="table table-striped mb-0">
+                <thead>
+                    <tr><th>Log ID</th><th>Thời gian</th><th>Nhân sự</th><th>Hóa chất</th><th>Loại</th><th>Trạng thái</th></tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td>{{ log.log_id }}</td>
+                        <td>{{ log.access_time }}</td>
+                        <td>{{ log.person }}</td>
+                        <td>{{ log.chemical_name }}</td>
+                        <td>{{ log.access_type }}</td>
+                        <td>
+                            {% if log.authorized == 1 %}
+                                <span class="badge bg-success">Authorized (1)</span>
+                            {% else %}
+                                <span class="badge bg-danger">Denied (0)</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- BÁO CÁO NGÂN SÁCH (VIEW) -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header fw-bold">Báo cáo ngân sách đề tài (v_grant_spend_summary)</div>
+        <div class="card-body p-0">
+            <table class="table table-bordered mb-0">
+                <thead>
+                    <tr><th>ID</th><th>Tên đề tài</th><th>Ngân sách</th><th>Đã chi thiết bị</th><th>Còn lại</th></tr>
+                </thead>
+                <tbody>
+                    {% for g in grants %}
+                    <tr>
+                        <td>{{ g.grant_id }}</td>
+                        <td>{{ g.title }}</td>
+                        <td>{{ "{:,.2f}".format(g.budget) }}</td>
+                        <td>{{ "{:,.2f}".format(g.equipment_spend) }}</td>
+                        <td class="fw-bold text-success">{{ "{:,.2f}".format(g.remaining_budget) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- DANH SÁCH LỊCH ĐẶT THIẾT BỊ -->
+    <div class="card shadow-sm">
+        <div class="card-header fw-bold">Lịch đặt thiết bị hiện tại (equipment_reservation)</div>
+        <div class="card-body p-0">
+            <table class="table table-sm mb-0">
+                <thead>
+                    <tr><th>ID</th><th>Thiết bị</th><th>Người đặt</th><th>Bắt đầu</th><th>Kết thúc</th><th>Mục đích</th></tr>
+                </thead>
+                <tbody>
+                    {% for r in reservations %}
+                    <tr>
+                        <td>{{ r.reservation_id }}</td>
+                        <td>{{ r.equipment_name }}</td>
+                        <td>{{ r.person }}</td>
+                        <td>{{ r.start_time }}</td>
+                        <td>{{ r.end_time }}</td>
+                        <td>{{ r.purpose }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>
